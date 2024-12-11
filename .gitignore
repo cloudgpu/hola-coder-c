@@ -1,0 +1,7 @@
+bin/
+build/
+build-laya/
+plugins/*.so
+*.o
+*.d
+.build-id
