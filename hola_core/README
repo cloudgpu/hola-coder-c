@@ -1,0 +1,152 @@
+Hola Agent
+==========
+
+Hola Agent is a conversational AI agent runtime written in C.  It
+provides an orchestration layer for language model interactions,
+including tool dispatch, session persistence, prompt assembly, and
+provider abstraction.
+
+Overview
+--------
+
+Hola Agent manages the lifecycle of a conversation between a user
+and a language model:
+
+  * Message chain management with intrusive linked lists
+  * Provider abstraction supporting OpenAI-compatible APIs and
+    local inference via llama.cpp/BitNet
+  * Self-registering tool registry with reader-writer locking
+  * SQLite session database with WAL mode
+  * Context file discovery (.hermes.md, AGENTS.md, .cursorrules, etc.)
+  * Security scanning for prompt injection in context files
+  * Jittered exponential backoff with failover chains
+  * Profile-driven adaptive convergence (tool filtering, phase hints,
+    schema-repair limits, path-drift limits, and nudge styles)
+
+
+Requirements
+------------
+
+  * C11 compiler (GCC or Clang)
+  * libcurl    (HTTP client)
+  * libsqlite3 (session storage)
+  * libpthread (reader-writer locks)
+
+On Debian-based systems:
+
+    apt-get install build-essential libcurl4-openssl-dev libsqlite3-dev
+
+On macOS:
+
+    brew install curl sqlite3
+
+
+Building
+--------
+
+    make
+
+This produces:
+
+    bin/hola-agent     -- example executable
+    bin/libhola.a      -- static library
+
+    make clean         -- remove build artifacts
+
+    make test          -- build and run the unit test suite
+                         (covers messages, registry, plugins, prompt
+                         scanner, error paths, token math, and the
+                         agent loop with a mock provider)
+
+
+Usage
+-----
+
+OpenAI or compatible API (including local Ollama, LM Studio, vLLM, etc.):
+
+    # With real key
+    export OPENAI_API_KEY=sk-...
+    ./bin/hola-agent "What is the capital of France?"
+
+    # Local Ollama (recommended)
+    OLLAMA_BASE_URL=http://localhost:11434/v1 \
+    OLLAMA_MODEL=minimax-m3:cloud \
+    ./bin/hola-agent "What is 123 + 456?"
+
+    # Alternative using OpenAI-style vars
+    OPENAI_BASE_URL=http://localhost:11434/v1 \
+    HOLA_MODEL=minimax-m3:cloud \
+    ./bin/hola-agent "..."
+
+Optional environment variables:
+
+    OPENAI_BASE_URL    -- API endpoint (default: https://api.openai.com/v1)
+    HOLA_MODEL         -- model name (default: gpt-4o-mini)
+    OPENAI_MODEL       -- convenience alias for OpenAI-compatible providers
+    OLLAMA_BASE_URL    -- convenience alias for local Ollama
+    OLLAMA_MODEL       -- convenience alias for local Ollama
+
+No API key is required for most local OpenAI-compatible servers (the agent omits the Authorization header when none is provided). Tool calling is supported when the model advertises it.
+
+BitNet local inference (no API key required):
+
+    export BITNET_MODEL=/path/to/model.gguf
+    export BITNET_THREADS=4
+    export BITNET_CTX=2048
+    ./bin/hola-agent "What is the capital of France?"
+
+The agent will start llama-server, wait for it to become ready,
+execute the prompt, and terminate the server on exit.
+
+
+Adding tools
+------------
+
+Tools are registered at runtime by calling hola_tool_registry_register()
+with a handler function, a JSON schema, and required metadata describing
+the tool's effect and risk.  Plugin API version 2 requires every tool to
+supply metadata.  See examples/main.c for a calculator and datetime
+demonstration, and see docs/plugins.md for the full plugin API.
+
+
+Documentation
+-------------
+
+The public API is declared in the header files under include/hola/.
+Each header contains a brief description of the module's purpose.
+
+The example program in examples/main.c demonstrates:
+
+  * Tool registration
+  * Agent creation and configuration
+  * Running a single-turn conversation
+  * Session database setup
+
+
+Copying
+-------
+
+Hola Agent is free software, licensed under the GNU General Public
+License version 3 or later.  See the file LICENSE for the full text.
+
+The vendored cJSON library (third_party/cJSON.c, third_party/cJSON.h)
+is copyright Dave Gamble and contributors, licensed under the MIT
+license.
+
+
+Bug reports
+-----------
+
+Please report bugs to the issue on github:
+
+When reporting a bug, please include:
+
+  * The version of Hola Agent you are using
+  * The compiler and platform
+  * The provider (OpenAI, BitNet, etc.)
+  * Steps to reproduce the problem
+
+
+Authors
+-------
+See the git log for a complete list of contributors.
